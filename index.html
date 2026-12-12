@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
 :root{--bg:#f4f7fb;--card:#fff;--ink:#0d1726;--mute:#6b7789;--line:#e6ebf2;--ice:#2f6bff;--ice2:#dfe9ff;--snow:#8fb4ff;--gold:#c9a24a;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;margin:0;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -154,12 +154,11 @@ h1{font-size:34px;letter-spacing:-.02em;font-weight:700;line-height:1.05}
 #map{position:fixed;inset:0;bottom:calc(84px + var(--sab) - 20px);z-index:1;background:#e9eef5}
 .mhead{position:fixed;z-index:5;left:12px;right:12px;top:calc(var(--sat) + 10px);display:flex;justify-content:space-between;align-items:center;gap:8px}
 .mhead .chip{box-shadow:0 6px 18px rgba(13,23,38,.12);font-size:13px;padding:8px 12px}
-.mk{background:#fff;color:var(--ink);border-radius:99px;font:650 11px Inter,system-ui,sans-serif;padding:3px 7px;box-shadow:0 2px 8px rgba(13,23,38,.25);white-space:nowrap;transform:translate(-50%,-50%);display:inline-block;border:1.5px solid #fff}
+.mk{background:#fff;color:var(--ink);border-radius:99px;font:650 11px Inter,system-ui,sans-serif;padding:3px 7px;box-shadow:0 2px 8px rgba(13,23,38,.25);white-space:nowrap;display:inline-block;border:1.5px solid #fff;cursor:pointer}
 .mk.s{background:var(--ice);color:#fff}
-.md{display:inline-block;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #b7c3d4;transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(13,23,38,.25)}
+.md{display:inline-block;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #b7c3d4;box-shadow:0 1px 4px rgba(13,23,38,.25);cursor:pointer}
 .md.a{border-color:#8fb4ff;background:#dfe9ff}.md.s{border-color:#fff;background:var(--ice)}
-.leaflet-div-icon{background:none;border:0}
-.leaflet-control-attribution{font-size:9px}
+.maplibregl-ctrl-attrib{font-size:9px}
 </style>
 <section class="view" id="vMap">
  <div id="map"></div>
@@ -739,21 +738,21 @@ $('#back').onclick=()=>{if(location.hash.length>1)history.back();else show('vHom
 $('#star').onclick=()=>{if(!cur)return;const i=favs.indexOf(cur.id);if(i>=0)favs.splice(i,1);else favs.push(cur.id);LS.set('favs',favs);setStar()};
 
 /* ---------- map ---------- */
-let MAP=null,layer=null,mapDepth=false,leafletP=null;
-function loadLeaflet(){if(window.L)return Promise.resolve();if(leafletP)return leafletP;leafletP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=ok;s.onerror=no;document.body.appendChild(s)});return leafletP}
+let MAP=null,MKS=[],mapDepth=false,mlP=null;
+function loadML(){if(window.maplibregl)return Promise.resolve();if(mlP)return mlP;mlP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';s.onload=ok;s.onerror=()=>{mlP=null;no()};document.body.appendChild(s)});return mlP}
 async function openMap(){
- await loadLeaflet().catch(()=>{});if(!window.L){$('#mapNote').textContent="Map couldn't load";return}
- if(!MAP){MAP=L.map('map',{zoomControl:false,attributionControl:true,worldCopyJump:true}).setView([46.2,8.5],6);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:14,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(MAP);
-  layer=L.layerGroup().addTo(MAP);MAP.on('zoomend',drawMarkers)}
- setTimeout(()=>MAP.invalidateSize(),50);drawMarkers();loadAll().then(drawMarkers);
+ await loadML().catch(()=>{});if(!window.maplibregl){$('#mapNote').textContent="Map couldn't load";return}
+ if(!MAP){MAP=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/positron',center:[8.5,46.2],zoom:5.6,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false});
+  MAP.touchZoomRotate.disableRotation();MAP.on('zoomend',drawMarkers)}
+ setTimeout(()=>MAP.resize(),50);drawMarkers();loadAll().then(drawMarkers);
 }
-function drawMarkers(){if(!MAP)return;layer.clearLayers();
+function drawMarkers(){if(!MAP)return;MKS.forEach(m=>m.remove());MKS=[];const z=MAP.getZoom();
  R.forEach(r=>{const s=S[r.id];const v=s?(mapDepth?s.d:s.l24):null;const lab=s?(mapDepth?(v==null?'—':cm(v)):(v>=0.5?'+'+cm(v):'0')):'·';
   const hot=s&&(mapDepth?v>=100:v>=5),some=s&&(mapDepth?v>=30:v>=0.5);
-  const z=MAP.getZoom(),html=z>=8||(hot&&z>=7)?`<span class="mk ${hot?'s':''}">${esc(lab)}</span>`:`<span class="md ${hot?'s':some?'a':''}"></span>`;
-  const m=L.marker([r.la,r.lo],{icon:L.divIcon({className:'',html,iconSize:[0,0]}),zIndexOffset:hot?500:0});
-  m.on('click',()=>openResort(r.id));m.bindTooltip(r.n,{direction:'top',offset:[0,-10]});layer.addLayer(m)})}
+  const e=document.createElement('span');
+  if(z>=7||(hot&&z>=6)){e.className='mk'+(hot?' s':'');e.textContent=lab}else e.className='md'+(hot?' s':some?' a':'');
+  e.title=r.n;e.onclick=ev=>{ev.stopPropagation();openResort(r.id)};
+  MKS.push(new maplibregl.Marker({element:e}).setLngLat([r.lo,r.la]).addTo(MAP))})}
 $('#mapMode').onclick=()=>{mapDepth=!mapDepth;$('#mapMode').textContent=mapDepth?'Show fresh snow':'Show snow depth';$('#mapNote').textContent=mapDepth?'Summit snow depth ('+cmU()+')':'Fresh snow, last 24h ('+cmU()+')';drawMarkers()};
 
 /* ---------- fresh ---------- */
