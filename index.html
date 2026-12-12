@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Snow report</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Snow">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4f7fb" id="themeColor">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--ink:#0d1726;--mute:#6b7789;--line:#e6ebf2;--ice:#2f6bff;--ice2:#dfe9ff;--snow:#8fb4ff;--gold:#c9a24a;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;margin:0;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg)}
+body{font-family:Inter,-apple-system,system-ui,sans-serif;color:var(--ink);font-size:15px;line-height:1.35;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input{font:inherit;font-size:16px;color:var(--ink)}
+a{color:var(--ice);text-decoration:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.view{display:none;min-height:100vh;padding-bottom:calc(100px + var(--sab))}
+.view.on{display:block}
+.pad{padding:0 20px;max-width:640px;margin:0 auto}
+h1{font-size:34px;letter-spacing:-.02em;font-weight:700;line-height:1.05}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:6px 10px;border-radius:99px;background:#fff;color:var(--ink);border:1px solid var(--line)}
+.chip svg{width:13px;height:13px}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sub{font-size:12.5px;color:var(--mute);margin-top:2px}
+.circ{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
+.circ svg{width:18px;height:18px}
+.circ.lt{background:#fff;border:1px solid var(--line)}
+/* home */
+.search{margin-top:14px;height:44px;border-radius:14px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--mute)}
+.search input{border:0;outline:0;background:none;flex:1;height:100%}
+.search input::placeholder{color:var(--mute)}
+.seg{display:flex;gap:6px;margin:12px -20px 0;padding:0 20px;overflow-x:auto;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{font-size:13px;font-weight:600;padding:8px 12px;border-radius:99px;color:var(--mute);white-space:nowrap;flex:none}
+.seg button.on{background:var(--ink);color:#fff}
+.card{display:block;width:100%;text-align:left;background:var(--card);border-radius:22px;padding:16px;margin-top:12px;border:1px solid var(--line)}
+.nm{font-weight:650;font-size:17px;letter-spacing:-.01em}
+.big{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.big small{font-size:14px;font-weight:600;color:var(--mute);margin-left:2px}
+.badge{font-size:11.5px;font-weight:650;padding:4px 8px;border-radius:99px;background:var(--ice2);color:var(--ice);display:inline-flex;gap:5px;align-items:center;white-space:nowrap;flex:none}
+.badge.g{background:#f1f3f7;color:var(--mute)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ice);box-shadow:0 0 0 3px rgba(47,107,255,.2)}
+.stats{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mute)}
+.stats b{display:block;color:var(--ink);font-size:14px;font-weight:650}
+.spark{display:flex;gap:4px;align-items:flex-end;height:30px;margin-left:auto}
+.spark i{width:7px;border-radius:3px;background:var(--snow)}
+.spark i.z{background:var(--line)}
+.sk{background:linear-gradient(90deg,#eef2f7 0%,#f7f9fc 50%,#eef2f7 100%);background-size:200% 100%;animation:sh 1.2s infinite linear;border-radius:8px;color:transparent!important}
+@keyframes sh{to{background-position:-200% 0}}
+.empty{padding:40px 10px;text-align:center;color:var(--mute);font-size:14px}
+.more{display:block;margin:16px auto 0;font-size:13px;font-weight:600;color:var(--ice);padding:10px 14px}
+.geo{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:16px;margin-top:8px}
+/* tab bar */
+.tab{position:fixed;bottom:0;left:0;right:0;z-index:50;height:calc(84px + var(--sab) - 20px);min-height:84px;background:rgba(255,255,255,.85);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding-top:12px;font-size:10.5px;font-weight:600;color:var(--mute)}
+.tab button{display:flex;flex-direction:column;align-items:center;gap:4px;width:72px}
+.tab .on{color:var(--ice)}
+.tab svg{width:24px;height:24px}
+</style>
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<section class="view on" id="vHome">
+ <div class="pad" style="padding-top:calc(var(--sat) + 14px)">
+  <div class="row" style="align-items:center">
+   <button class="chip" id="fest" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#c9a24a" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/></svg><span id="festTxt"></span></button><span id="festPh"></span>
+   <button class="circ lt" id="sortBtn" aria-label="Sort"><svg viewBox="0 0 24 24" fill="none" stroke="#0d1726" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>
+  </div>
+  <h1 style="margin-top:14px">Snow report</h1>
+  <button class="sub" style="font-size:14px" id="upd">Loading…</button>
+  <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b7789" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Search any resort" autocomplete="off"></label>
+  <div class="seg" id="seg"></div>
+  <div id="list"></div>
+ </div>
+</section>
+
+<!-- ============ DETAIL ============ -->
+<style>
+.hero{height:calc(330px + var(--sat));position:relative;background:linear-gradient(180deg,#0d1b3a 0%,#1d3a78 60%,#3c63b8 100%);color:#fff;overflow:hidden}
+.hero .top{display:flex;justify-content:space-between;align-items:center;padding:calc(var(--sat) + 10px) 20px 0;max-width:640px;margin:0 auto}
+.hero h2{font-size:30px;font-weight:700;letter-spacing:-.02em;padding:10px 20px 0;max-width:640px;margin:0 auto;line-height:1.1}
+.hero .sub{color:rgba(255,255,255,.72);padding:3px 20px 0;max-width:640px;margin:0 auto;font-size:13px}
+.mtn{position:absolute;left:0;right:0;bottom:0;width:100%;height:190px}
+.flakes i{position:absolute;top:-6px;background:#fff;border-radius:50%;opacity:.7;animation:fall linear infinite}
+@keyframes fall{to{transform:translate3d(18px,340px,0)}}
+.lvl{position:absolute;display:flex;align-items:center;gap:8px;font-size:11.5px;z-index:2}
+.lvl .pin{width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.25);flex:none}
+.lvl .tg{background:rgba(255,255,255,.95);color:var(--ink);border-radius:12px;padding:6px 9px;line-height:1.2;box-shadow:0 6px 16px rgba(0,0,0,.18);white-space:nowrap}
+.lvl .tg b{font-size:15px;font-weight:700;letter-spacing:-.02em}
+.lvl .tg span{color:var(--mute);font-weight:600;font-size:10.5px;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:-26px;position:relative;z-index:3}
+.mini{background:#fff;border-radius:18px;padding:12px 14px;border:1px solid var(--line);box-shadow:0 8px 24px rgba(13,23,38,.06)}
+.mini.f{box-shadow:none}
+.lab{font-size:11px;font-weight:600;color:var(--mute)}
+.mini .v{font-size:22px;font-weight:700;letter-spacing:-.03em;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini.f .v{font-size:18px}
+.mini .s{font-size:11.5px;color:var(--mute);margin-top:2px}
+.mini .s b{color:var(--ice)}
+.sec{font-size:13px;font-weight:650;margin:16px 0 8px;display:flex;justify-content:space-between;align-items:center}
+.sec span,.sec button{color:var(--mute);font-weight:500;font-size:13px}
+.sec button{display:inline-flex;align-items:center;gap:3px;padding:4px 0 4px 10px}
+.fc{background:#fff;border-radius:20px;border:1px solid var(--line);padding:4px 14px}
+.d{display:grid;grid-template-columns:44px 24px 1fr 46px 66px;align-items:center;gap:8px;height:44px;font-size:13px;border-bottom:1px solid var(--line)}
+.d:last-child{border:0}
+.d .dn{font-weight:600}
+.bar{height:8px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#8fb4ff,#2f6bff)}
+.d .cm{font-weight:700;text-align:right;white-space:nowrap}
+.d .cm.z{color:var(--mute)}
+.d .pc{font-size:11.5px;color:var(--mute);text-align:right;line-height:1.25}
+.d .pc b{color:var(--ice);font-weight:650}
+.d svg{width:20px;height:20px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hrs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;background:#fff;border:1px solid var(--line);border-radius:20px;padding:12px}
+.hrs::-webkit-scrollbar{display:none}
+.h{flex:none;width:40px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--mute)}
+.h .col{width:10px;height:56px;border-radius:5px;background:var(--line);position:relative;overflow:hidden}
+.h .col i{position:absolute;bottom:0;left:0;right:0;border-radius:5px;background:linear-gradient(0deg,#2f6bff,#8fb4ff)}
+.h b{color:var(--ink);font-size:11.5px;font-weight:650}
+.h .p{color:var(--ice);font-weight:600}
+.h.day{width:auto;padding:0 4px;justify-content:center;font-weight:650;color:var(--ink);writing-mode:vertical-rl;transform:rotate(180deg)}
+.foot{font-size:12px;color:var(--mute);margin-top:18px;line-height:1.5}
+.foot a{font-weight:600}
+</style>
+<section class="view" id="vDetail">
+ <div class="hero" id="hero">
+  <div class="flakes" id="flakes"></div>
+  <div class="top"><button class="circ" id="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+   <button class="circ" id="star" aria-label="Favourite"><svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button></div>
+  <h2 id="dName"></h2>
+  <div class="sub" id="dSub"></div>
+  <svg class="mtn" viewBox="0 0 390 190" preserveAspectRatio="none">
+   <path d="M0 190 L0 150 L60 120 L110 135 L170 70 L210 95 L265 22 L310 80 L350 60 L390 100 L390 190Z" fill="#e9f0fb" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>
+   <path d="M0 190 L0 172 L80 158 L150 166 L230 150 L300 160 L390 148 L390 190Z" fill="#d3def0"/>
+  </svg>
+  <div class="lvl" style="right:26%;bottom:114px;flex-direction:row-reverse" id="lv2"></div>
+  <div class="lvl" style="left:16%;bottom:81px" id="lv1"></div>
+  <div class="lvl" style="left:41%;bottom:36px" id="lv0"></div>
+ </div>
+ <div class="pad" id="dBody"></div>
+</section>
+
+<!-- ============ MAP ============ -->
+<style>
+#map{position:fixed;inset:0;bottom:calc(84px + var(--sab) - 20px);z-index:1;background:#e9eef5}
+.mhead{position:fixed;z-index:5;left:12px;right:12px;top:calc(var(--sat) + 10px);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mhead .chip{box-shadow:0 6px 18px rgba(13,23,38,.12);font-size:13px;padding:8px 12px}
+.mk{background:#fff;color:var(--ink);border-radius:99px;font:650 11px Inter,system-ui,sans-serif;padding:3px 7px;box-shadow:0 2px 8px rgba(13,23,38,.25);white-space:nowrap;transform:translate(-50%,-50%);display:inline-block;border:1.5px solid #fff}
+.mk.s{background:var(--ice);color:#fff}
+.md{display:inline-block;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #b7c3d4;transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(13,23,38,.25)}
+.md.a{border-color:#8fb4ff;background:#dfe9ff}.md.s{border-color:#fff;background:var(--ice)}
+.leaflet-div-icon{background:none;border:0}
+.leaflet-control-attribution{font-size:9px}
+</style>
+<section class="view" id="vMap">
+ <div id="map"></div>
+ <div class="mhead"><span class="chip" id="mapNote">Fresh snow, last 24h</span><button class="chip" id="mapMode">Show snow depth</button></div>
+</section>
+
+<!-- ============ FRESH ============ -->
+<section class="view" id="vFresh">
+ <div class="pad" style="padding-top:calc(var(--sat) + 14px)">
+  <h1 style="margin-top:50px">Fresh snow</h1>
+  <div class="sub" style="font-size:14px" id="frSub">Where it's snowing most, worldwide</div>
+  <div class="seg" id="frSeg"></div>
+  <div id="frList"></div>
+ </div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<style>
+.set{background:#fff;border:1px solid var(--line);border-radius:20px;margin-top:12px;overflow:hidden}
+.set>div,.set>button,.set>label{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:14px 16px;border-bottom:1px solid var(--line);font-size:15px;text-align:left}
+.set>:last-child{border:0}
+.pill{display:flex;background:#f1f3f7;border-radius:10px;padding:3px}
+.pill button{padding:6px 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--mute)}
+.pill button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(13,23,38,.12)}
+.note{font-size:13px;color:var(--mute);line-height:1.5;margin-top:10px;padding:0 4px}
+.sw{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:99px;background:#e1e6ee;position:relative;transition:.2s;flex:none;margin:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:.2s}
+.sw:checked{background:var(--ice)}.sw:checked::after{left:22px}
+</style>
+<section class="view" id="vSet">
+ <div class="pad" style="padding-top:calc(var(--sat) + 14px)">
+  <h1 style="margin-top:50px">Settings</h1>
+  <div class="set">
+   <div>Snow<span class="pill" id="uSnow"><button data-v="cm">cm</button><button data-v="in">in</button></span></div>
+   <div>Temperature<span class="pill" id="uTemp"><button data-v="c">°C</button><button data-v="f">°F</button></span></div>
+   <div>Wind<span class="pill" id="uWind"><button data-v="kmh">km/h</button><button data-v="mph">mph</button></span></div>
+   <div>Elevations<span class="pill" id="uElev"><button data-v="m">m</button><button data-v="ft">ft</button></span></div>
+  </div>
+  <div class="set">
+   <label>Festive touches<input type="checkbox" class="sw" id="festSw"></label>
+   <button id="refresh">Refresh all data<span style="color:var(--ice);font-weight:600">Refresh</span></button>
+   <button id="resetFav">Reset favourites<span style="color:var(--mute)">›</span></button>
+  </div>
+  <div class="sec" style="margin-top:22px">About the numbers</div>
+  <p class="note">Snow depth, snowfall, temperature, wind and chance of snow are live forecasts from <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, which blends the best available weather models for each area. They're worked out separately for each resort's base, middle and summit height.</p>
+  <p class="note">Snow depth is <b>modelled</b>, not measured by the resort, so it can differ from the official report, especially on groomed or windblown slopes. Every resort page links to its official report for lifts and pistes.</p>
+  <p class="note">Data refreshes automatically every 30 minutes.</p>
+ </div>
+</section>
+
+<!-- sheet -->
+<style>
+.scrim{position:fixed;inset:0;background:rgba(13,23,38,.35);z-index:80;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:90;background:var(--bg);border-radius:24px 24px 0 0;padding:10px 20px calc(24px + var(--sab));transform:translateY(105%);transition:transform .25s ease;max-width:640px;margin:0 auto}
+.sheet:not(.on){visibility:hidden}.sheet.on{transform:none}.scrim.on{display:block}
+.grab{width:40px;height:5px;border-radius:3px;background:#d3d9e2;margin:0 auto 14px}
+.sheet h3{font-size:20px;font-weight:700;letter-spacing:-.02em;margin-bottom:6px}
+.opt{display:flex;justify-content:space-between;width:100%;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:14px;margin-top:8px;font-weight:600;font-size:15px}
+.opt.on{border-color:var(--ice);color:var(--ice)}
+.fld{display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:12px;font-weight:600;color:var(--mute)}
+.fld input{height:46px;border-radius:12px;border:1px solid var(--line);padding:0 14px;background:#fff;outline:0}
+.fld input:focus{border-color:var(--ice)}
+.cta{width:100%;height:50px;border-radius:14px;background:var(--ink);color:#fff;font-weight:650;margin-top:16px;font-size:16px}
+</style>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+
+<!-- tabs -->
+<nav class="tab" id="tabs">
+ <button class="on" data-v="vHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 20l6-10 4 6 3-4 5 8z"/></svg>Resorts</button>
+ <button data-v="vMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6-7-12a7 7 0 0114 0c0 6-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>Map</button>
+ <button data-v="vFresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/></svg>Fresh</button>
+ <button data-v="vSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</button>
+</nav>
+
+<script>
+/* name|country|group|lat|lon|base m|top m|area   groups: A Alps, E rest of Europe, N North America, J Japan & Asia, S Southern hemisphere */
+const DATA=`Avoriaz|France|A|46.191|6.773|1800|2466|Portes du Soleil
+Morzine|France|A|46.179|6.709|1000|2100|Portes du Soleil
+Les Gets|France|A|46.158|6.669|1172|2002|Portes du Soleil
+Châtel|France|A|46.268|6.840|1200|2200|Portes du Soleil
+Flaine|France|A|46.006|6.689|1600|2500|Grand Massif
+Samoëns|France|A|46.082|6.727|720|2500|Grand Massif
+Chamonix|France|A|45.923|6.869|1035|3275|Mont Blanc
+Les Houches|France|A|45.890|6.799|950|1900|Mont Blanc
+Megève|France|A|45.857|6.617|1113|2353|Évasion Mont-Blanc
+Les Contamines|France|A|45.821|6.727|1164|2500|Évasion Mont-Blanc
+La Clusaz|France|A|45.904|6.423|1100|2600|Aravis
+Le Grand-Bornand|France|A|45.942|6.428|1000|2100|Aravis
+Les Saisies|France|A|45.756|6.533|1150|2069|Espace Diamant
+Val d'Isère|France|A|45.448|6.980|1850|3456|Espace Killy
+Tignes|France|A|45.469|6.906|1550|3456|Espace Killy
+Val Thorens|France|A|45.298|6.580|1800|3230|Les 3 Vallées
+Méribel|France|A|45.397|6.566|1400|2952|Les 3 Vallées
+Courchevel|France|A|45.415|6.634|1260|2738|Les 3 Vallées
+Les Menuires|France|A|45.323|6.538|1450|2850|Les 3 Vallées
+La Plagne|France|A|45.507|6.677|1250|3250|Paradiski
+Les Arcs|France|A|45.572|6.807|1200|3226|Paradiski
+La Rosière|France|A|45.627|6.849|1176|2800|Espace San Bernardo
+Sainte-Foy-Tarentaise|France|A|45.590|6.880|1550|2620|Tarentaise
+Valloire|France|A|45.165|6.429|1430|2600|Galibier-Thabor
+Val Cenis|France|A|45.280|6.900|1300|2800|Haute Maurienne
+Alpe d'Huez|France|A|45.092|6.069|1250|3330|Oisans
+Les Deux Alpes|France|A|45.007|6.122|1300|3568|Oisans
+La Grave|France|A|45.045|6.306|1450|3600|Oisans
+Serre Chevalier|France|A|44.941|6.554|1200|2800|Hautes-Alpes
+Montgenèvre|France|A|44.933|6.723|1860|2700|Via Lattea
+Vars & Risoul|France|A|44.581|6.700|1650|2750|Forêt Blanche
+Isola 2000|France|A|44.187|7.155|1800|2610|Alpes-Maritimes
+Zermatt|Switzerland|A|46.020|7.749|1620|3883|Matterhorn
+Verbier|Switzerland|A|46.096|7.228|1500|3330|4 Vallées
+Nendaz|Switzerland|A|46.187|7.296|1400|3330|4 Vallées
+Saas-Fee|Switzerland|A|46.108|7.928|1800|3600|Valais
+Crans-Montana|Switzerland|A|46.311|7.481|1500|3000|Valais
+Champéry|Switzerland|A|46.177|6.870|1050|2277|Portes du Soleil
+Villars|Switzerland|A|46.299|7.055|1250|2120|Vaud Alps
+Gstaad|Switzerland|A|46.475|7.286|1050|3000|Bernese Oberland
+Adelboden|Switzerland|A|46.492|7.560|1350|2362|Bernese Oberland
+Grindelwald|Switzerland|A|46.624|8.041|943|2501|Jungfrau
+Wengen|Switzerland|A|46.606|7.922|1274|2500|Jungfrau
+Mürren|Switzerland|A|46.559|7.892|1638|2970|Jungfrau
+Aletsch Arena|Switzerland|A|46.383|8.067|1925|2869|Valais
+Engelberg|Switzerland|A|46.820|8.401|1050|3020|Titlis
+Andermatt|Switzerland|A|46.636|8.594|1444|2961|Andermatt-Sedrun
+Laax|Switzerland|A|46.807|9.258|1100|3018|Graubünden
+Arosa Lenzerheide|Switzerland|A|46.762|9.556|1229|2865|Graubünden
+Davos|Switzerland|A|46.802|9.836|1124|2844|Graubünden
+Klosters|Switzerland|A|46.869|9.881|1124|2844|Graubünden
+St. Moritz|Switzerland|A|46.498|9.838|1720|3303|Engadin
+St. Anton|Austria|A|47.129|10.268|1304|2811|Ski Arlberg
+Lech Zürs|Austria|A|47.208|10.142|1450|2811|Ski Arlberg
+Ischgl|Austria|A|47.012|10.293|1400|2872|Silvretta Arena
+Serfaus-Fiss-Ladis|Austria|A|47.039|10.606|1200|2828|Tyrol
+Sölden|Austria|A|46.966|11.007|1350|3340|Ötztal
+Obergurgl|Austria|A|46.871|11.028|1793|3082|Ötztal
+Kühtai|Austria|A|47.213|11.024|2020|2520|Tyrol
+Pitztal Glacier|Austria|A|46.927|10.880|1740|3440|Tyrol
+Stubai Glacier|Austria|A|46.993|11.118|1750|3210|Tyrol
+Axamer Lizum|Austria|A|47.196|11.300|1580|2340|Innsbruck
+Seefeld|Austria|A|47.330|11.188|1200|2064|Tyrol
+Lermoos|Austria|A|47.403|10.879|1004|2100|Zugspitz Arena
+Mayrhofen|Austria|A|47.167|11.865|630|2500|Zillertal
+Hintertux|Austria|A|47.075|11.680|1500|3250|Zillertal
+Alpbach|Austria|A|47.398|11.944|830|2025|Ski Juwel
+Söll|Austria|A|47.504|12.192|620|1957|SkiWelt
+Kitzbühel|Austria|A|47.446|12.392|800|2000|Tyrol
+Saalbach|Austria|A|47.391|12.637|1003|2096|Skicircus
+Zell am See-Kaprun|Austria|A|47.323|12.796|750|3029|Salzburgerland
+Bad Gastein|Austria|A|47.115|13.134|860|2686|Gastein
+Flachau|Austria|A|47.344|13.390|925|2188|Ski amadé
+Obertauern|Austria|A|47.250|13.559|1630|2313|Salzburgerland
+Schladming|Austria|A|47.394|13.687|745|2015|Ski amadé
+Montafon|Austria|A|47.000|9.970|700|2430|Vorarlberg
+Nassfeld|Austria|A|46.565|13.280|610|2020|Carinthia
+Cervinia|Italy|A|45.934|7.630|2050|3480|Matterhorn
+Monterosa|Italy|A|45.832|7.726|1212|3275|Aosta Valley
+Courmayeur|Italy|A|45.796|6.970|1224|2755|Aosta Valley
+La Thuile|Italy|A|45.714|6.952|1441|2641|Espace San Bernardo
+Pila|Italy|A|45.732|7.316|1550|2700|Aosta Valley
+Sestriere|Italy|A|44.957|6.879|1350|2823|Via Lattea
+Livigno|Italy|A|46.538|10.136|1816|2798|Lombardy
+Bormio|Italy|A|46.467|10.371|1225|3012|Lombardy
+Passo Tonale|Italy|A|46.260|10.580|1121|3016|Adamello
+Madonna di Campiglio|Italy|A|46.230|10.826|850|2504|Trentino
+Val Senales|Italy|A|46.751|10.775|2011|3212|South Tyrol
+Val Gardena|Italy|A|46.556|11.720|1236|2518|Dolomiti Superski
+Alta Badia|Italy|A|46.559|11.885|1324|2778|Dolomiti Superski
+Arabba|Italy|A|46.497|11.876|1450|3265|Dolomiti Superski
+Canazei|Italy|A|46.477|11.770|1320|2950|Dolomiti Superski
+Kronplatz|Italy|A|46.738|11.953|950|2275|Dolomiti Superski
+Cortina d'Ampezzo|Italy|A|46.540|12.136|1224|2930|Dolomiti Superski
+Garmisch-Partenkirchen|Germany|A|47.470|11.060|720|2050|Bavaria
+Zugspitze|Germany|A|47.415|10.980|2000|2720|Bavaria
+Oberstdorf|Germany|A|47.409|10.279|830|2224|Allgäu
+Kranjska Gora|Slovenia|A|46.485|13.785|800|1295|Julian Alps
+Grandvalira|Andorra|E|42.543|1.733|1710|2640|Pyrenees
+Pal Arinsal|Andorra|E|42.565|1.483|1550|2560|Pyrenees
+Baqueira-Beret|Spain|E|42.700|0.932|1500|2610|Pyrenees
+Formigal|Spain|E|42.774|-0.381|1500|2250|Pyrenees
+Sierra Nevada|Spain|E|37.095|-3.398|2100|3300|Andalusia
+Grand Tourmalet|France|E|42.908|0.145|1400|2500|Pyrenees
+Saint-Lary|France|E|42.817|0.322|1680|2515|Pyrenees
+Hemsedal|Norway|E|60.862|8.555|620|1497|Scandinavia
+Trysil|Norway|E|61.316|12.264|600|1132|Scandinavia
+Geilo|Norway|E|60.534|8.207|800|1178|Scandinavia
+Åre|Sweden|E|63.399|13.081|380|1274|Scandinavia
+Sälen|Sweden|E|61.157|13.265|600|920|Scandinavia
+Levi|Finland|E|67.804|24.808|200|531|Lapland
+Ruka|Finland|E|66.168|29.143|201|491|Lapland
+Cairngorm|Scotland|E|57.134|-3.672|550|1097|Highlands
+Glenshee|Scotland|E|56.879|-3.416|650|920|Highlands
+Nevis Range|Scotland|E|56.835|-4.987|650|1221|Highlands
+Glencoe|Scotland|E|56.632|-4.828|650|1108|Highlands
+The Lecht|Scotland|E|57.200|-3.243|637|823|Highlands
+Bansko|Bulgaria|E|41.838|23.488|990|2600|Pirin
+Borovets|Bulgaria|E|42.266|23.606|1350|2560|Rila
+Jasná|Slovakia|E|48.958|19.582|950|2024|Low Tatras
+Zakopane|Poland|E|49.232|19.982|1000|1987|Tatras
+Špindlerův Mlýn|Czechia|E|50.726|15.609|715|1310|Krkonoše
+Poiana Brașov|Romania|E|45.594|25.554|1030|1775|Carpathians
+Gudauri|Georgia|E|42.479|44.478|1990|3279|Caucasus
+Whistler Blackcomb|Canada|N|50.115|-122.948|675|2284|British Columbia
+Cypress Mountain|Canada|N|49.396|-123.204|920|1440|British Columbia
+Revelstoke|Canada|N|50.959|-118.163|512|2225|British Columbia
+Kicking Horse|Canada|N|51.297|-117.048|1190|2450|British Columbia
+Panorama|Canada|N|50.460|-116.238|1150|2450|British Columbia
+Fernie|Canada|N|49.462|-115.087|1068|2134|British Columbia
+Red Mountain|Canada|N|49.103|-117.846|1185|2075|British Columbia
+Whitewater|Canada|N|49.444|-117.147|1640|2044|British Columbia
+Big White|Canada|N|49.722|-118.929|1508|2319|British Columbia
+Sun Peaks|Canada|N|50.883|-119.886|1255|2152|British Columbia
+Lake Louise|Canada|N|51.441|-116.162|1646|2637|Alberta
+Banff Sunshine|Canada|N|51.115|-115.763|1660|2730|Alberta
+Marmot Basin|Canada|N|52.800|-118.083|1698|2612|Alberta
+Mont Tremblant|Canada|N|46.209|-74.585|265|875|Quebec
+Le Massif|Canada|N|47.284|-70.573|36|806|Quebec
+Vail|USA|N|39.606|-106.355|2476|3527|Colorado
+Beaver Creek|USA|N|39.604|-106.517|2255|3488|Colorado
+Breckenridge|USA|N|39.480|-106.067|2926|3914|Colorado
+Keystone|USA|N|39.605|-105.954|2829|3651|Colorado
+Copper Mountain|USA|N|39.501|-106.156|2926|3753|Colorado
+Arapahoe Basin|USA|N|39.642|-105.872|3286|3978|Colorado
+Loveland|USA|N|39.680|-105.898|3231|3965|Colorado
+Winter Park|USA|N|39.887|-105.763|2743|3676|Colorado
+Steamboat|USA|N|40.457|-106.804|2103|3221|Colorado
+Aspen Snowmass|USA|N|39.209|-106.950|2473|3813|Colorado
+Aspen Mountain|USA|N|39.186|-106.818|2422|3418|Colorado
+Crested Butte|USA|N|38.899|-106.965|2775|3707|Colorado
+Telluride|USA|N|37.936|-107.846|2659|3831|Colorado
+Wolf Creek|USA|N|37.475|-106.793|3121|3627|Colorado
+Taos|USA|N|36.596|-105.454|2805|3804|New Mexico
+Park City|USA|N|40.651|-111.508|2080|3049|Utah
+Deer Valley|USA|N|40.637|-111.478|2003|2917|Utah
+Alta|USA|N|40.588|-111.638|2600|3216|Utah
+Snowbird|USA|N|40.581|-111.657|2365|3353|Utah
+Brighton|USA|N|40.598|-111.583|2667|3200|Utah
+Solitude|USA|N|40.620|-111.592|2399|3091|Utah
+Snowbasin|USA|N|41.216|-111.857|1951|2850|Utah
+Jackson Hole|USA|N|43.588|-110.828|1924|3185|Wyoming
+Grand Targhee|USA|N|43.790|-110.958|2307|3049|Wyoming
+Big Sky|USA|N|45.284|-111.401|2072|3403|Montana
+Bridger Bowl|USA|N|45.817|-110.897|1859|2652|Montana
+Whitefish|USA|N|48.481|-114.355|1372|2078|Montana
+Sun Valley|USA|N|43.670|-114.403|1752|2789|Idaho
+Schweitzer|USA|N|48.368|-116.623|1219|1951|Idaho
+Mammoth Mountain|USA|N|37.651|-119.027|2424|3369|California
+Palisades Tahoe|USA|N|39.197|-120.235|1890|2750|California
+Heavenly|USA|N|38.935|-119.940|1998|3068|California
+Northstar|USA|N|39.274|-120.121|1929|2624|California
+Kirkwood|USA|N|38.685|-120.065|2377|2987|California
+Mt. Bachelor|USA|N|43.979|-121.689|1738|2763|Oregon
+Mt. Hood Meadows|USA|N|45.331|-121.665|1378|2225|Oregon
+Crystal Mountain|USA|N|46.935|-121.475|1341|2134|Washington
+Stevens Pass|USA|N|47.745|-121.089|1238|1784|Washington
+Mt. Baker|USA|N|48.857|-121.665|1080|1540|Washington
+Alyeska|USA|N|60.970|-149.098|76|838|Alaska
+Killington|USA|N|43.626|-72.797|354|1293|Vermont
+Stowe|USA|N|44.530|-72.781|390|1116|Vermont
+Sugarbush|USA|N|44.136|-72.894|451|1245|Vermont
+Jay Peak|USA|N|44.927|-72.505|551|1209|Vermont
+Okemo|USA|N|43.401|-72.717|351|1019|Vermont
+Stratton|USA|N|43.113|-72.908|573|1181|Vermont
+Mount Snow|USA|N|42.960|-72.920|579|1097|Vermont
+Sugarloaf|USA|N|45.031|-70.313|427|1291|Maine
+Sunday River|USA|N|44.473|-70.857|244|957|Maine
+Loon Mountain|USA|N|44.036|-71.621|290|930|New Hampshire
+Whiteface|USA|N|44.366|-73.903|368|1337|New York
+Niseko|Japan|J|42.863|140.699|255|1200|Hokkaido
+Rusutsu|Japan|J|42.749|140.902|400|994|Hokkaido
+Kiroro|Japan|J|43.075|140.986|570|1180|Hokkaido
+Furano|Japan|J|43.334|142.351|245|1074|Hokkaido
+Tomamu|Japan|J|43.069|142.630|540|1239|Hokkaido
+Appi Kogen|Japan|J|40.002|140.966|500|1304|Tohoku
+Zao Onsen|Japan|J|38.166|140.418|780|1661|Tohoku
+Hakuba Happo-one|Japan|J|36.697|137.832|760|1831|Nagano
+Nozawa Onsen|Japan|J|36.922|138.454|565|1650|Nagano
+Shiga Kogen|Japan|J|36.733|138.512|1340|2307|Nagano
+Myoko Akakura|Japan|J|36.889|138.181|750|1500|Niigata
+Naeba|Japan|J|36.795|138.783|900|1789|Niigata
+Yongpyong|South Korea|J|37.645|128.680|750|1458|Gangwon
+Coronet Peak|New Zealand|S|-44.927|168.736|1168|1649|Queenstown
+The Remarkables|New Zealand|S|-45.054|168.810|1600|1943|Queenstown
+Cardrona|New Zealand|S|-44.874|168.951|1670|1860|Wānaka
+Treble Cone|New Zealand|S|-44.633|168.897|1260|1960|Wānaka
+Mt Hutt|New Zealand|S|-43.471|171.531|1585|2086|Canterbury
+Whakapapa|New Zealand|S|-39.231|175.557|1630|2300|Ruapehu
+Perisher|Australia|S|-36.405|148.411|1605|2034|NSW
+Thredbo|Australia|S|-36.505|148.306|1365|2037|NSW
+Falls Creek|Australia|S|-36.866|147.278|1500|1780|Victoria
+Mt Hotham|Australia|S|-36.976|147.135|1450|1845|Victoria
+Mt Buller|Australia|S|-37.146|146.442|1375|1780|Victoria
+Valle Nevado|Chile|S|-33.355|-70.249|2860|3670|Andes
+La Parva|Chile|S|-33.330|-70.290|2662|3630|Andes
+Portillo|Chile|S|-32.835|-70.130|2580|3310|Andes
+Nevados de Chillán|Chile|S|-36.904|-71.411|1600|2500|Andes
+Las Leñas|Argentina|S|-35.149|-70.083|2240|3430|Andes
+Cerro Catedral|Argentina|S|-41.170|-71.440|1030|2100|Patagonia
+Chapelco|Argentina|S|-40.156|-71.211|1250|1980|Patagonia
+Cerro Castor|Argentina|S|-54.721|-68.009|195|1057|Tierra del Fuego`;
+
+{
+const API='https://api.open-meteo.com/v1/forecast';
+const TTL=30*60e3;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('sr_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('sr_'+k,JSON.stringify(v))}catch(e){}}};
+const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+let R=DATA.trim().split('\n').map(l=>{const[n,c,g,la,lo,b,t,a]=l.split('|');return{id:slug(n),n,c,g,la:+la,lo:+lo,b:+b,t:+t,a}});
+const customs=LS.get('custom',[]);R=R.concat(customs);
+const byId=id=>R.find(r=>r.id===id);
+const DEF_FAV=['avoriaz','morzine','val-thorens','st-anton','whistler-blackcomb'];
+let favs=LS.get('favs',DEF_FAV);
+let U=LS.get('units',{snow:'cm',temp:'c',wind:'kmh',elev:'m'});
+let festOn=LS.get('fest',true);
+let sortBy=LS.get('sort','fav');
+let seg='fav';
+let S=LS.get('sum',{}); // summaries cache
+const SEGS=[['fav','Favourites'],['A','Alps'],['N','N. America'],['fresh','Fresh snow'],['J','Japan'],['E','Rest of Europe'],['S','Southern'],['all','All']];
+
+/* ---------- units ---------- */
+const cm=v=>{if(v==null||isNaN(v))return'—';if(U.snow==='in'){const i=v/2.54;return i<0.05?'0':i<10?i.toFixed(1).replace(/\.0$/,''):Math.round(i)}return v<0.5?'0':v<1?'<1':Math.round(v)};
+const cmU=()=>U.snow==='in'?'in':'cm';
+const sn=v=>v==null||isNaN(v)?'—':cm(v)+' '+cmU();
+const tp=v=>v==null||isNaN(v)?'—':(Math.round(U.temp==='f'?v*9/5+32:v)+'°').replace('-','−');
+const wd=v=>v==null?'—':Math.round(U.wind==='mph'?v*0.621:v)+(U.wind==='mph'?' mph':' km/h');
+const el=v=>v==null?'—':(U.elev==='ft'?Math.round(v*3.281).toLocaleString('en-GB')+' ft':Math.round(v)+' m');
+const elR=r=>U.elev==='ft'?Math.round(r.b*3.281)+'–'+Math.round(r.t*3.281)+' ft':r.b+'–'+r.t+' m';
+
+/* ---------- weather maths ---------- */
+// snow (cm) from precipitation (mm) at a given air temperature: rain/snow split + snow-to-liquid ratio
+function snowAt(p,T){if(!p||p<=0||T==null)return 0;const f=T<=-0.5?1:T>=2?0:(2-T)/2.5;const r=T<=-8?1.4:T<=-3?1.2:1.0;return p*f*r}
+const SNOWC=[71,73,75,77,85,86];
+function wxTxt(c){return c==null?'':c===0?'clear':c<=2?'sunny spells':c===3?'cloudy':c<=48?'fog':c<=57?'drizzle':c<=67?'rain':c<=77?'snowing':c<=82?'showers':c<=86?'snow showers':'thunder'}
+function windTxt(k){return k==null?'':k<6?'calm':k<20?'light wind':k<39?'breezy':k<62?'strong wind':'gale-force wind'}
+const DIRS=['N','NE','E','SE','S','SW','W','NW'];const dirTxt=d=>d==null?'':DIRS[Math.round(d/45)%8];
+function icon(kind){
+ if(kind==='snow')return'<svg viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="2" stroke-linecap="round"><path d="M12 4v16M5 8l14 8M19 8L5 16"/></svg>';
+ if(kind==='sun')return'<svg viewBox="0 0 24 24" fill="none" stroke="#e8a317" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>';
+ if(kind==='rain')return'<svg viewBox="0 0 24 24" fill="none" stroke="#6b7789" stroke-width="2" stroke-linecap="round"><path d="M7 15h10a4 4 0 000-8 6 6 0 00-11.5 1.5A3.3 3.3 0 007 15z"/><path d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/></svg>';
+ return'<svg viewBox="0 0 24 24" fill="none" stroke="#6b7789" stroke-width="2"><path d="M7 18h10a4 4 0 000-8 6 6 0 00-11.5 1.5A3.3 3.3 0 007 18z"/></svg>';
+}
+// index of the current hour in an hourly series
+function nowIndex(times,cur){let i=times.findIndex(t=>t>cur);return i<0?times.length-1:Math.max(0,i-1)}
+const D=s=>new Date(s.slice(0,10)+'T12:00:00');
+const WK=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function dayLabel(date,today){if(date===today)return'Today';const d=D(date);const t=D(today);const diff=Math.round((d-t)/864e5);return WK[d.getDay()]}
+const dayShort=date=>{const d=D(date);return WK[d.getDay()]+' '+d.getDate()};
+
+// build per-day snow totals, chance, temps from hourly arrays for one elevation
+function analyse(h,cur){
+ const T=h.time,ni=nowIndex(T,cur),today=T[ni].slice(0,10);
+ const snow=h.precipitation.map((p,i)=>snowAt(p,h.temperature_2m[i]));
+ let l24=0;for(let i=Math.max(0,ni-23);i<=ni;i++)l24+=snow[i];
+ let n7=0;for(let i=ni+1;i<T.length;i++)n7+=snow[i];
+ // last snowfall
+ let last=-1;for(let i=ni;i>=0;i--){if(snow[i]>=0.3){last=i;break}}
+ let lastAmt=0;if(last>=0)for(let i=Math.max(0,last-23);i<=last;i++)lastAmt+=snow[i];
+ // days from today
+ const days=[];const map={};
+ for(let i=0;i<T.length;i++){const d=T[i].slice(0,10);if(d<today)continue;let o=map[d];if(!o){o=map[d]={date:d,cm:0,p:null,lo:99,hi:-99,wc:{},first:null};days.push(o)}
+  const fut=i>ni||d>today; if(i>=ni){o.cm+=i>ni?snow[i]:0}
+  const pp=h.precipitation_probability?.[i];if(pp!=null&&i>=ni)o.p=Math.max(o.p??0,pp);
+  const t=h.temperature_2m[i];if(t!=null){o.lo=Math.min(o.lo,t);o.hi=Math.max(o.hi,t)}
+  const w=h.weather_code?.[i];if(w!=null&&T[i].slice(11,13)>='08'&&T[i].slice(11,13)<='17')o.wc[w]=(o.wc[w]||0)+1;
+  if(fut&&snow[i]>=0.3&&o.first==null)o.first=T[i].slice(11,16)}
+ // today's total = snow from now to midnight (already) — also keep today's already-fallen
+ days.forEach(o=>{const n=Object.entries(o.wc).sort((a,b)=>b[1]-a[1]);o.code=n.length?+n[0][0]:null;delete o.wc;
+  o.kind=o.cm>=0.5?'snow':o.code==null?'cloud':o.code<=1?'sun':(o.code>=51&&o.code<=67)||(o.code>=80&&o.code<=82)?'rain':'cloud'});
+ return{ni,today,snow,l24,n7,last,lastAmt,lastTime:last>=0?T[last]:null,hoursAgo:last>=0?ni-last:null,days:days.slice(0,7),depth:h.snow_depth?.[ni]!=null?h.snow_depth[ni]*100:null,temp:h.temperature_2m[ni]}
+}
+
+/* ---------- fetching ---------- */
+async function getJSON(url){const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+const LIST_H='temperature_2m,precipitation,precipitation_probability,weather_code,snow_depth';
+async function loadSummaries(list,force){
+ const need=list.filter(r=>force||!S[r.id]||Date.now()-S[r.id].at>TTL);
+ for(let i=0;i<need.length;i+=40){
+  const b=need.slice(i,i+40);
+  const url=`${API}?latitude=${b.map(r=>r.la).join(',')}&longitude=${b.map(r=>r.lo).join(',')}&elevation=${b.map(r=>r.t).join(',')}&current=temperature_2m,precipitation,weather_code&hourly=${LIST_H}&past_days=14&forecast_days=7&timezone=auto`;
+  let js=await getJSON(url);if(!Array.isArray(js))js=[js];
+  js.forEach((j,k)=>{const r=b[k];try{const a=analyse(j.hourly,j.current.time);const c=j.current;
+   S[r.id]={at:Date.now(),d:a.depth,tp:a.temp,l24:a.l24,n7:a.n7,ha:a.hoursAgo,la:a.lastAmt,now:SNOWC.includes(c.weather_code)||(c.precipitation>0&&c.temperature_2m<=0.5),days:a.days.map(o=>({date:o.date,cm:o.cm,p:o.p})),today:a.today}}catch(e){console.warn(r.n,e)}});
+  LS.set('sum',S);render();
+ }
+}
+const DET={};
+async function loadDetail(r,force){
+ if(!force&&DET[r.id]&&Date.now()-DET[r.id].at<TTL)return DET[r.id];
+ const mid=Math.round((r.b+r.t)/2);
+ const hv='temperature_2m,apparent_temperature,precipitation,precipitation_probability,weather_code,snow_depth,freezing_level_height,wind_speed_10m,wind_gusts_10m,wind_direction_10m';
+ const url=`${API}?latitude=${r.la},${r.la},${r.la}&longitude=${r.lo},${r.lo},${r.lo}&elevation=${r.b},${mid},${r.t}&current=temperature_2m,precipitation,weather_code&hourly=${hv}&past_days=14&forecast_days=7&timezone=auto`;
+ let js=await getJSON(url);if(!Array.isArray(js))js=[js];
+ const o={at:Date.now(),mid,lv:js.map(j=>({j,a:analyse(j.hourly,j.current.time)}))};
+ DET[r.id]=o;return o;
+}
+
+/* ---------- festive ---------- */
+let festMode=0;
+function festive(){
+ const n=new Date(),m=n.getMonth(),d=n.getDate(),y=n.getFullYear();
+ const on=festOn&&((m===11)||(m===0&&d<=6));$('#fest').hidden=!on;$('#festPh').hidden=on;
+ if(!on)return false;
+ let t;
+ if(m===0)t='Happy '+y;
+ else if(d===31)t='Tonight: hello '+(y+1);
+ else if(d===25)t='Merry Christmas';
+ else{const ny=Math.ceil((new Date(y+1,0,1)-new Date(y,m,d))/864e5),xm=Math.ceil((new Date(y,11,25)-new Date(y,m,d))/864e5);
+  t=(festMode&&d<25)?`${xm} day${xm>1?'s':''} to Christmas`:`${ny} days to ${y+1}`}
+ $('#festTxt').textContent=t;return true;
+}
+$('#fest').onclick=()=>{festMode^=1;festive()};
+
+/* ---------- home ---------- */
+function badge(s){
+ if(!s)return'';
+ if(s.now)return'<span class="badge"><span class="dot"></span>Snowing now</span>';
+ if(s.l24>=3)return`<span class="badge"><span class="dot"></span>${sn(s.l24)} ${s.ha!=null&&s.ha<=12?'overnight':'in 24h'}</span>`;
+ const nx=s.days.find(o=>o.cm>=2);
+ if(nx)return`<span class="badge g">Snow ${nx.date===s.today?'today':WK[D(nx.date).getDay()]}${nx.p!=null?' · '+nx.p+'%':''}</span>`;
+ return'<span class="badge g">Dry week ahead</span>';
+}
+function lastTxt(s){if(s.ha==null)return'2+ weeks';if(s.ha<1)return'Now';if(s.ha<24)return s.ha+'h ago';const d=Math.round(s.ha/24);return d===1?'Yesterday':d+' days ago'}
+function card(r){
+ const s=S[r.id];
+ if(!s)return`<button class="card" data-id="${r.id}"><div class="row"><div><div class="nm">${esc(r.n)}</div><div class="sub">${esc(r.c)} · ${elR(r)}</div></div></div><div class="row" style="margin-top:12px;align-items:flex-end"><div><div class="big sk">000<small>cm</small></div><div class="sub">at the summit</div></div></div><div class="stats"><div><b class="sk">00 cm</b>last 24h</div><div><b class="sk">−0°</b>summit</div><div><b class="sk">00 cm</b>next 7 days</div></div></button>`;
+ const mx=Math.max(4,...s.days.map(o=>o.cm));
+ const spark=s.days.map(o=>o.cm<0.5?'<i class="z" style="height:8%"></i>':`<i style="height:${Math.max(14,o.cm/mx*100)}%"></i>`).join('');
+ const first=s.l24>=0.5||s.now?`<div><b>${sn(s.l24)}</b>last 24h</div>`:`<div><b>${lastTxt(s)}</b>last snow</div>`;
+ return`<button class="card" data-id="${r.id}"><div class="row"><div><div class="nm">${esc(r.n)}</div><div class="sub">${esc(r.c)} · ${elR(r)}</div></div>${badge(s)}</div>
+ <div class="row" style="margin-top:12px;align-items:flex-end"><div><div class="big">${s.d==null?'—':cm(s.d)}<small>${cmU()}</small></div><div class="sub">at the summit</div></div><div class="spark">${spark}</div></div>
+ <div class="stats">${first}<div><b>${tp(s.tp)}</b>summit</div><div><b>${sn(s.n7)}</b>next 7 days</div></div></button>`;
+}
+function sorted(list){
+ const k={depth:r=>-(S[r.id]?.d??-1),fresh:r=>-(S[r.id]?.l24??-1),next:r=>-(S[r.id]?.n7??-1),name:r=>r.n}[sortBy];
+ if(!k)return list;const a=[...list];a.sort((x,y)=>{const p=k(x),q=k(y);return typeof p==='string'?p.localeCompare(q):p-q});return a;
+}
+function currentList(){
+ const q=$('#q').value.trim().toLowerCase();
+ if(q){const n=q.normalize('NFD').replace(/[̀-ͯ]/g,'');return R.filter(r=>(r.n+' '+r.c+' '+(r.a||'')).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(n))}
+ if(seg==='fav')return favs.map(byId).filter(Boolean);
+ if(seg==='all')return R;
+ if(seg==='fresh'){return R.filter(r=>S[r.id]&&(S[r.id].l24>=1||S[r.id].now)).sort((a,b)=>S[b.id].l24-S[a.id].l24)}
+ return R.filter(r=>r.g===seg);
+}
+let shown=40;
+function render(){
+ if(!$('#vHome').classList.contains('on')){if($('#vFresh').classList.contains('on'))renderFresh();if($('#vMap').classList.contains('on'))drawMarkers();return}
+ const q=$('#q').value.trim();
+ $('#seg').innerHTML=SEGS.map(([k,l])=>`<button class="${!q&&k===seg?'on':''}" data-s="${k}">${l}</button>`).join('');
+ let list=currentList();if(seg!=='fresh'||q)list=sorted(list);
+ let html=list.slice(0,shown).map(card).join('');
+ if(list.length>shown)html+=`<button class="more" id="more">Show ${Math.min(40,list.length-shown)} more of ${list.length-shown}</button>`;
+ if(!list.length&&seg==='fresh'&&!q)html=`<div class="empty">${Object.keys(S).length<R.length?'Checking every resort for fresh snow…':'No resort has had fresh snow in the last 24 hours.'}</div>`;
+ if(!list.length&&seg==='fav'&&!q)html='<div class="empty">Tap the star on any resort to add it here.</div>';
+ if(q)html+=`<button class="geo" id="geoBtn"><span><b style="font-weight:650">Can't see it?</b><span class="sub" style="display:block">Find "${esc(q)}" anywhere in the world</span></span><span style="color:var(--ice);font-weight:650">Search</span></button>`;
+ $('#list').innerHTML=html;
+ const ts=Object.values(S).map(s=>s.at);const t=ts.length?Math.max(...ts):0;
+ const mins=t?Math.round((Date.now()-t)/6e4):null;
+ $('#upd').textContent=(loading?'Updating…':mins==null?'Tap to load':mins<1?'Updated just now':`Updated ${mins} min ago`)+` · ${R.length} resorts`;
+}
+let loading=false,err=null;
+async function refreshVisible(force){
+ const list=currentList().slice(0,shown).concat(favs.map(byId).filter(Boolean));
+ const uniq=[...new Set(list)];loading=true;render();
+ try{await loadSummaries(uniq,force);err=null}catch(e){err=e;showErr()}
+ loading=false;render();
+ if(seg==='fresh'||$('#vFresh').classList.contains('on')||$('#vMap').classList.contains('on'))loadAll(force);
+}
+let allP=null;
+function loadAll(force){if(allP&&!force)return allP;allP=loadSummaries(R,force).catch(e=>{showErr();allP=null});return allP}
+function showErr(){$('#upd').textContent="Couldn't reach the weather service · tap to retry"}
+
+$('#seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;seg=b.dataset.s;$('#q').value='';shown=40;render();refreshVisible();if(seg==='fresh')loadAll().then(render)};
+$('#list').onclick=e=>{
+ if(e.target.closest('#more')){shown+=40;render();refreshVisible();return}
+ if(e.target.closest('#geoBtn'))return geoSearch($('#q').value.trim());
+ const c=e.target.closest('.card');if(c)openResort(c.dataset.id)};
+let qt;$('#q').oninput=()=>{shown=40;render();clearTimeout(qt);qt=setTimeout(()=>refreshVisible(),500)};
+$('#upd').onclick=()=>refreshVisible(true);
+
+/* ---------- sort sheet ---------- */
+function sheet(html){$('#sheetBody').innerHTML=html;$('#sheet').classList.add('on');$('#scrim').classList.add('on')}
+function closeSheet(){$('#sheet').classList.remove('on');$('#scrim').classList.remove('on')}
+$('#scrim').onclick=closeSheet;
+$('#sortBtn').onclick=()=>{const o=[['fav','Default order'],['depth','Deepest snow'],['fresh','Most snow, last 24h'],['next','Most snow, next 7 days'],['name','Name']];
+ sheet('<h3>Sort resorts</h3>'+o.map(([k,l])=>`<button class="opt ${sortBy===k?'on':''}" data-k="${k}">${l}<span>${sortBy===k?'✓':''}</span></button>`).join(''));
+ $('#sheetBody').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;sortBy=b.dataset.k;LS.set('sort',sortBy);closeSheet();render();if(sortBy!=='fav'&&sortBy!=='name'&&seg!=='fav')loadSummaries(currentList()).catch(showErr)}};
+
+/* ---------- worldwide search (custom resort) ---------- */
+async function geoSearch(q){
+ sheet(`<h3>Search the world</h3><div class="sub">Looking for "${esc(q)}"…</div>`);
+ try{const j=await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=en`);
+  const res=j.results||[];
+  $('#sheetBody').innerHTML='<h3>Search the world</h3>'+(res.length?res.map((p,i)=>`<button class="opt" data-i="${i}"><span>${esc(p.name)}<span class="sub" style="display:block;font-weight:500">${esc([p.admin1,p.country].filter(Boolean).join(', '))}${p.elevation!=null?' · '+Math.round(p.elevation)+' m':''}</span></span><span style="color:var(--ice)">Add</span></button>`).join(''):'<div class="empty">Nothing found. Try the town or mountain name.</div>');
+  $('#sheetBody').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;const p=res[+b.dataset.i];const base=Math.round(p.elevation??1000);
+   $('#sheetBody').innerHTML=`<h3>Add ${esc(p.name)}</h3><div class="sub">Set the lowest and highest lift heights so the base and summit numbers are right.</div>
+   <div class="three" style="grid-template-columns:1fr 1fr"><label class="fld">Base (m)<input id="nb" type="number" inputmode="numeric" value="${base}"></label><label class="fld">Summit (m)<input id="nt" type="number" inputmode="numeric" value="${base+800}"></label></div>
+   <button class="cta" id="addGo">Add to favourites</button>`;
+   $('#sheetBody').onclick=null;
+   $('#addGo').onclick=()=>{const b=+$('#nb').value,t=+$('#nt').value;if(!(t>b))return;
+    const r={id:'c-'+slug(p.name)+'-'+p.id,n:p.name,c:p.country||'',g:'C',la:p.latitude,lo:p.longitude,b,t,a:p.admin1||''};
+    customs.push(r);LS.set('custom',customs);R.push(r);if(!favs.includes(r.id)){favs.push(r.id);LS.set('favs',favs)}
+    closeSheet();$('#q').value='';seg='fav';render();openResort(r.id)}}
+ }catch(e){$('#sheetBody').innerHTML='<h3>Search the world</h3><div class="empty">Couldn\'t search right now. Check your connection.</div>'}
+}
+
+/* ---------- detail ---------- */
+let cur=null,lvSel=2;
+function flakes(on){const f=$('#flakes');if(!on){f.innerHTML='';return}
+ let h='';for(let i=0;i<16;i++){const s=(Math.random()*2.5+1.5).toFixed(1);h+=`<i style="left:${(Math.random()*100).toFixed(1)}%;width:${s}px;height:${s}px;animation-duration:${(Math.random()*6+7).toFixed(1)}s;animation-delay:-${(Math.random()*12).toFixed(1)}s;opacity:${(Math.random()*.5+.35).toFixed(2)}"></i>`}f.innerHTML=h}
+function tag(label,dep,t){return`<span class="pin"></span><span class="tg"><span>${label}</span><b>${dep}</b> · ${t}</span>`}
+function setStar(){const on=favs.includes(cur?.id);$('#star svg').setAttribute('fill',on?'#fff':'none')}
+function openResort(id,push=true){
+ const r=byId(id);if(!r)return;cur=r;lvSel=2;
+ if(push&&location.hash!=='#'+r.id)history.pushState(null,'','#'+r.id);
+ show('vDetail',true);window.scrollTo(0,0);
+ $('#dName').textContent=r.n;$('#dSub').textContent=[r.a,r.c].filter(Boolean).join(', ');setStar();
+ const mid=Math.round((r.b+r.t)/2);
+ $('#lv2').innerHTML=tag('Summit '+el(r.t),'<span class="sk" style="display:inline">000 cm</span>','—');
+ $('#lv1').innerHTML=tag('Mid '+el(mid),'<span class="sk" style="display:inline">000 cm</span>','—');
+ $('#lv0').innerHTML=tag('Base '+el(r.b),'<span class="sk" style="display:inline">00 cm</span>','—');
+ flakes(festive());
+ $('#dBody').innerHTML=`<div class="two"><div class="mini"><div class="lab">Last snowfall</div><div class="v sk">Loading</div><div class="s">&nbsp;</div></div><div class="mini"><div class="lab">Next big snow</div><div class="v sk">Loading</div><div class="s">&nbsp;</div></div></div>`;
+ loadDetail(r).then(o=>{if(cur===r)renderDetail(r,o)}).catch(()=>{if(cur===r)$('#dBody').innerHTML='<div class="two"><div class="mini" style="grid-column:1/-1"><div class="lab">Offline</div><div class="v" style="font-size:17px;white-space:normal">Couldn\'t reach the weather service</div><div class="s"><button id="retry" style="color:var(--ice);font-weight:600;padding-top:6px">Try again</button></div></div></div>';const b=$('#retry');if(b)b.onclick=()=>openResort(r.id,false)});
+}
+function renderDetail(r,o){
+ const [B,M,T]=o.lv;const c=T.j.current;
+ const dep=x=>x.a.depth==null?'—':sn(x.a.depth);
+ $('#lv2').innerHTML=tag('Summit '+el(r.t),dep(T),tp(T.a.temp));
+ $('#lv1').innerHTML=tag('Mid '+el(o.mid),dep(M),tp(M.a.temp));
+ $('#lv0').innerHTML=tag('Base '+el(r.b),dep(B),tp(B.a.temp));
+ const hT=T.j.hourly,ni=T.a.ni;
+ const snowingNow=SNOWC.includes(c.weather_code)||(c.precipitation>0&&c.temperature_2m<=0.5);
+ $('#dSub').textContent=[r.a,r.c].filter(Boolean).join(', ')+' · '+[snowingNow?'snowing':wxTxt(c.weather_code),windTxt(hT.wind_speed_10m[ni])].filter(Boolean).join(', ');
+ flakes(festive()||snowingNow);
+ const L=o.lv[lvSel],a=L.a,h=L.j.hourly,lvName=['base','mid','summit'][lvSel],atLv=['at base','at mid','at summit'][lvSel];
+ // last snowfall
+ let lv,ls;
+ if(a.hoursAgo==null){lv='2+ weeks';ls='No snow in the last 14 days'}
+ else{lv=a.hoursAgo<1?'Now':a.hoursAgo<24?(a.lastTime.slice(0,10)===a.today?'Today':'Yesterday'):Math.round(a.hoursAgo/24)===1?'Yesterday':a.hoursAgo<24*7?Math.round(a.hoursAgo/24)+' days ago':dayShort(a.lastTime);
+  if(a.hoursAgo>=1&&a.hoursAgo<24&&lv==='Today')lv=a.lastTime.slice(11,16);
+  ls=`<b>${sn(a.lastAmt)}</b> in 24h ${lvSel===2?'at the top':atLv}`}
+ // next big snow
+ const fut=a.days;let nx=fut.find(d=>d.cm>=5),nl='Next big snow';if(!nx){nx=fut.find(d=>d.cm>=1);nl='Next snow'}
+ let nv,ns;if(nx){nv=nx.date===a.today?'Today':dayShort(nx.date);ns=`<b>${sn(nx.cm)}</b>${nx.p!=null?' · '+nx.p+'% chance':''}${nx.first?' · from '+nx.first:''}`}else{nv='None due';ns='Dry for the next 7 days'}
+ // 7 days
+ const mx=Math.max(10,...fut.map(d=>d.cm));
+ const rows=fut.map(d=>`<div class="d"><span class="dn">${dayLabel(d.date,a.today)}</span>${icon(d.kind)}<div class="bar">${d.cm>=0.5?`<i style="width:${Math.max(6,d.cm/mx*100)}%"></i>`:''}</div><span class="cm ${d.cm<0.5?'z':''}">${d.cm<0.5?'0':sn(d.cm)}</span><span class="pc">${d.p==null?'—':d.p>=30&&d.cm>=0.5?`<b>${d.p}%</b>`:d.p+'%'} ·<br>${tp(d.lo)}/${tp(d.hi)}</span></div>`).join('');
+ // conditions
+ const fz=h.freezing_level_height?.[a.ni],ws=h.wind_speed_10m[a.ni],wg=h.wind_gusts_10m?.[a.ni],wdir=h.wind_direction_10m?.[a.ni],ap=h.apparent_temperature?.[a.ni],t0=h.temperature_2m[a.ni];
+ let fzs='';if(fz!=null){const sl=fz-300;fzs=sl<=r.b?'snow to base':sl<r.t?'rain below '+el(Math.round(sl/50)*50):'above summit'}
+ // next 48h hourly
+ let hrs='';const end=Math.min(h.time.length,a.ni+49);let lastDay=a.today;
+ const hmx=Math.max(1,...a.snow.slice(a.ni+1,end));
+ for(let i=a.ni+1;i<end;i+=1){const tm=h.time[i];const d=tm.slice(0,10);if(d!==lastDay){hrs+=`<div class="h day">${WK[D(d).getDay()]}</div>`;lastDay=d}
+  if((i-a.ni-1)%2)continue;const s2=a.snow[i]+(a.snow[i+1]||0);const pp=Math.max(h.precipitation_probability?.[i]??0,h.precipitation_probability?.[i+1]??0);
+  hrs+=`<div class="h"><span>${tm.slice(11,13)}</span><div class="col">${s2>=0.1?`<i style="height:${Math.max(8,s2/(hmx*2)*100)}%"></i>`:''}</div><b>${s2>=0.1?cm(s2):'–'}</b><span class="p">${pp?pp+'%':''}</span></div>`}
+ const updated=new Date(o.at).toTimeString().slice(0,5);
+ $('#dBody').innerHTML=`
+ <div class="two"><div class="mini"><div class="lab">Last snowfall</div><div class="v">${lv}</div><div class="s">${ls}</div></div>
+ <div class="mini"><div class="lab">${nl}</div><div class="v">${nv}</div><div class="s">${ns}</div></div></div>
+ <div class="sec">7-day snow forecast <button id="lvBtn">${atLv} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button></div>
+ <div class="fc">${rows}</div>
+ <div class="sec">Conditions now <span>${lvName}</span></div>
+ <div class="three">
+  <div class="mini f"><div class="lab">Wind</div><div class="v">${wd(ws)}</div><div class="s">${wg!=null?'gusts '+Math.round(U.wind==='mph'?wg*.621:wg):''}${wdir!=null?' · '+dirTxt(wdir):''}</div></div>
+  <div class="mini f"><div class="lab">Freezing level</div><div class="v">${fz==null?'—':el(Math.round(fz/10)*10)}</div><div class="s">${fzs}</div></div>
+  <div class="mini f"><div class="lab">Feels like</div><div class="v">${tp(ap)}</div><div class="s">${ap!=null&&t0!=null&&ap<t0-1?'wind chill':'air '+tp(t0)}</div></div>
+ </div>
+ <div class="sec">Next 48 hours <span>snow & chance</span></div>
+ <div class="hrs">${hrs}</div>
+ <p class="foot">Snow depth is modelled from weather data, so it can differ from what the resort reports. Live forecast from <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, updated ${updated}.<br><a href="https://www.google.com/search?q=${encodeURIComponent(r.n+' '+r.c+' official snow report lifts open')}" target="_blank" rel="noopener">Official resort report & lifts ↗</a></p>`;
+ $('#lvBtn').onclick=()=>{lvSel=(lvSel+2)%3;renderDetail(r,o)};
+}
+$('#back').onclick=()=>{if(location.hash.length>1)history.back();else show('vHome')};
+$('#star').onclick=()=>{if(!cur)return;const i=favs.indexOf(cur.id);if(i>=0)favs.splice(i,1);else favs.push(cur.id);LS.set('favs',favs);setStar()};
+
+/* ---------- map ---------- */
+let MAP=null,layer=null,mapDepth=false,leafletP=null;
+function loadLeaflet(){if(window.L)return Promise.resolve();if(leafletP)return leafletP;leafletP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=ok;s.onerror=no;document.body.appendChild(s)});return leafletP}
+async function openMap(){
+ await loadLeaflet().catch(()=>{});if(!window.L){$('#mapNote').textContent="Map couldn't load";return}
+ if(!MAP){MAP=L.map('map',{zoomControl:false,attributionControl:true,worldCopyJump:true}).setView([46.2,8.5],6);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:14,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(MAP);
+  layer=L.layerGroup().addTo(MAP);MAP.on('zoomend',drawMarkers)}
+ setTimeout(()=>MAP.invalidateSize(),50);drawMarkers();loadAll().then(drawMarkers);
+}
+function drawMarkers(){if(!MAP)return;layer.clearLayers();
+ R.forEach(r=>{const s=S[r.id];const v=s?(mapDepth?s.d:s.l24):null;const lab=s?(mapDepth?(v==null?'—':cm(v)):(v>=0.5?'+'+cm(v):'0')):'·';
+  const hot=s&&(mapDepth?v>=100:v>=5),some=s&&(mapDepth?v>=30:v>=0.5);
+  const z=MAP.getZoom(),html=z>=8||(hot&&z>=7)?`<span class="mk ${hot?'s':''}">${esc(lab)}</span>`:`<span class="md ${hot?'s':some?'a':''}"></span>`;
+  const m=L.marker([r.la,r.lo],{icon:L.divIcon({className:'',html,iconSize:[0,0]}),zIndexOffset:hot?500:0});
+  m.on('click',()=>openResort(r.id));m.bindTooltip(r.n,{direction:'top',offset:[0,-10]});layer.addLayer(m)})}
+$('#mapMode').onclick=()=>{mapDepth=!mapDepth;$('#mapMode').textContent=mapDepth?'Show fresh snow':'Show snow depth';$('#mapNote').textContent=mapDepth?'Summit snow depth ('+cmU()+')':'Fresh snow, last 24h ('+cmU()+')';drawMarkers()};
+
+/* ---------- fresh ---------- */
+let frMode='next';
+function renderFresh(){
+ $('#frSeg').innerHTML=[['next','Next 7 days'],['l24','Last 24 hours'],['depth','Deepest']].map(([k,l])=>`<button class="${frMode===k?'on':''}" data-k="${k}">${l}</button>`).join('');
+ const have=R.filter(r=>S[r.id]);const key={next:'n7',l24:'l24',depth:'d'}[frMode];
+ const top=have.filter(r=>(S[r.id][key]??0)>0).sort((a,b)=>(S[b.id][key]??0)-(S[a.id][key]??0)).slice(0,25);
+ $('#frSub').textContent=have.length<R.length?`Checking resorts… ${have.length} of ${R.length}`:`Top ${top.length} of ${R.length} resorts worldwide`;
+ $('#frList').innerHTML=top.length?top.map(card).join(''):`<div class="empty">${have.length<R.length?'Loading…':'No snow anywhere for this one. Check back soon.'}</div>`;
+}
+$('#frSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;frMode=b.dataset.k;renderFresh()};
+$('#frList').onclick=e=>{const c=e.target.closest('.card');if(c)openResort(c.dataset.id)};
+
+/* ---------- settings ---------- */
+function pills(){[['uSnow','snow'],['uTemp','temp'],['uWind','wind'],['uElev','elev']].forEach(([id,k])=>{const p=$('#'+id);[...p.children].forEach(b=>b.classList.toggle('on',b.dataset.v===U[k]));p.onclick=e=>{const b=e.target.closest('button');if(!b)return;U[k]=b.dataset.v;LS.set('units',U);pills()}});$('#festSw').checked=festOn}
+$('#festSw').onchange=e=>{festOn=e.target.checked;LS.set('fest',festOn);festive()};
+$('#refresh').onclick=()=>{S={};LS.set('sum',S);for(const k in DET)delete DET[k];allP=null;show('vHome');refreshVisible(true)};
+$('#resetFav').onclick=()=>{favs=[...DEF_FAV];LS.set('favs',favs);$('#resetFav span').textContent='Done'};
+
+/* ---------- navigation ---------- */
+const meta=$('#themeColor');
+function show(v,keepTab){
+ document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));
+ if(!keepTab)document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ meta.content=v==='vDetail'?'#0d1b3a':'#f4f7fb';
+ if(v!=='vDetail')flakes(false);
+ if(v==='vHome')render();
+ if(v==='vFresh'){renderFresh();loadAll().then(renderFresh)}
+ if(v==='vMap')openMap();
+ if(v==='vSet')pills();
+}
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(location.hash.length>1)history.replaceState(null,'',location.pathname+location.search);show(b.dataset.v)};
+window.addEventListener('popstate',()=>{const id=location.hash.slice(1);if(id&&byId(id))openResort(id,false);else show(document.querySelector('#tabs .on')?.dataset.v||'vHome')});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){const t=Math.max(0,...Object.values(S).map(s=>s.at));if(Date.now()-t>TTL)refreshVisible()}});
+
+festive();render();
+const h0=location.hash.slice(1);if(h0&&byId(h0))openResort(h0,false);
+refreshVisible();
+}
+</script>
+</body></html>
